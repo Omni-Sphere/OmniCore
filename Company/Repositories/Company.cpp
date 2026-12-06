@@ -17,45 +17,6 @@ Company::Company(std::shared_ptr<omnisphere::data::Database> database)
 
 Company::~Company() = default;
 
-bool Company::EnsureDefaultExists() const {
-  try {
-    std::string checkSql = "SELECT COUNT(*) as cnt FROM \"Company\"";
-    std::vector<omnisphere::types::SQLParam> emptyParams;
-    omnisphere::types::DataTable dt;
-
-    if (m_dbPool) {
-      auto conn = m_dbPool->Acquire();
-      dt = conn->FetchPrepared(checkSql, emptyParams);
-    } else if (m_legacyDb) {
-      dt = m_legacyDb->FetchPrepared(checkSql, emptyParams);
-    } else {
-      return false;
-    }
-
-    if (!dt.IsEmpty()) {
-      const auto& row = dt[0];
-      if (row["cnt"].GetOptional<int>().value_or(0) > 0) {
-        return true;
-      }
-    }
-
-    std::string insertSql = 
-      "INSERT INTO \"Company\" (\"Code\", \"Name\", \"CommercialName\", \"Address\", \"TaxID\", \"Currency\", \"Phone1\", \"Email\", \"WebSite\", \"PrimaryColor\", \"SecondaryColor\", \"IsActive\") "
-      "VALUES ('COMP1', 'OmniRoute Logistics S.A. de C.V.', 'OmniRoute', 'Av. Insurgentes Sur 1602, CDMX', 'XAXX010101000', 1, '+52 55 1234 5678', 'contacto@omniroute.com', 'https://omniroute.com', '#45a6df', '#F2A65A', true)";
-    
-    if (m_dbPool) {
-      auto conn = m_dbPool->Acquire();
-      return conn->RunPrepared(insertSql, emptyParams);
-    } else if (m_legacyDb) {
-      return m_legacyDb->RunPrepared(insertSql, emptyParams);
-    }
-    return false;
-  } catch (const std::exception& e) {
-    std::cerr << "[CompanyRepository::EnsureDefaultExists Exception] " << e.what() << std::endl;
-    return false;
-  }
-}
-
 bool Company::Create(const omnisphere::dtos::CreateCompany &_company) const {
   try {
     auto insertData = omnisphere::types::BuildInsertQuery("\"Company\"", 0, _company);
@@ -117,8 +78,6 @@ bool Company::Update(const omnisphere::dtos::UpdateCompany &_company, const std:
 omnisphere::types::DataTable
 Company::Read(const omnisphere::dtos::GetCompany &getCompany, const std::vector<std::string>& fields) const {
   try {
-    EnsureDefaultExists();
-
     auto selectFields = omnisphere::types::FilterModelFields<omnisphere::models::Company>(fields);
     std::vector<omnisphere::types::Condition> conditions;
     std::vector<omnisphere::types::SQLParam> params;

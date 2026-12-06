@@ -15,7 +15,9 @@ public:
           std::optional<std::string> _Address2, std::optional<int> _City,
           std::optional<int> _State, std::optional<int> _ZipCode,
           std::optional<int> _Country, std::optional<std::string> _TaxID,
-          int _Currency, std::optional<std::string> _Phone1,
+          std::optional<int> _CurrencyEntry,
+          std::optional<std::string> _CurrencyCode,
+          std::optional<std::string> _Phone1,
           std::optional<std::string> _Phone2, std::optional<std::string> _Email,
           std::optional<std::string> _WebSite,
           std::optional<std::string> _FacebookProfile,
@@ -33,7 +35,8 @@ public:
             std::move(_CreateDate), _LastUpdatedBy, std::move(_UpdateDate)),
         Address(std::move(_Address)), Address2(std::move(_Address2)),
         City(_City), State(_State), ZipCode(_ZipCode), Country(_Country),
-        TaxID(std::move(_TaxID)), Currency(_Currency),
+        TaxID(std::move(_TaxID)), CurrencyEntry(_CurrencyEntry),
+        CurrencyCode(std::move(_CurrencyCode)),
         Phone1(std::move(_Phone1)), Phone2(std::move(_Phone2)),
         Email(std::move(_Email)), WebSite(std::move(_WebSite)),
         FacebookProfile(std::move(_FacebookProfile)),
@@ -51,7 +54,8 @@ public:
   std::optional<int> ZipCode;
   std::optional<int> Country;
   std::optional<std::string> TaxID;
-  int Currency{0};
+  std::optional<int> CurrencyEntry;
+  std::optional<std::string> CurrencyCode;
   std::optional<std::string> Phone1;
   std::optional<std::string> Phone2;
   std::optional<std::string> Email;
@@ -68,7 +72,8 @@ public:
 };
 
 BOOST_DESCRIBE_STRUCT(Company, (omnisphere::models::BaseModel),
-                      (Address, Address2, City, State, ZipCode, Country, TaxID, Currency,
+                      (Address, Address2, City, State, ZipCode, Country, TaxID,
+                       CurrencyEntry, CurrencyCode,
                        Phone1, Phone2, Email, WebSite, FacebookProfile, InstagramProfile,
                        XProfile, LogoFile, PrimaryColor, SecondaryColor, PaletteJson,
                        CommercialName, IsActive))

@@ -54,6 +54,8 @@ public:
 
   bool ExistsCode(const std::string &code) const;
 
+  bool HasSuperUser() const;
+
   bool UpdatePassword(const omnisphere::enums::UserFilter &filter,
                       const std::string &value, const std::string &oldPassword,
                       const std::string &newPassword,

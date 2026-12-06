@@ -17,7 +17,8 @@ struct CreateCompany {
   std::optional<int> ZipCode;
   std::optional<int> Country;
   std::optional<std::string> TaxID;
-  int Currency{0};
+  std::optional<int> CurrencyEntry;
+  std::optional<std::string> CurrencyCode;
   std::optional<std::string> Phone1;
   std::optional<std::string> Phone2;
   std::optional<std::string> Email;
@@ -30,12 +31,12 @@ struct CreateCompany {
   std::optional<std::string> SecondaryColor;
   std::optional<std::string> PaletteJson;
   bool IsActive{true};
-  int CreatedBy{0};
+  std::string CreatedBy{"system"};
 };
 
 BOOST_DESCRIBE_STRUCT(CreateCompany, (),
                       (Code, Name, CommercialName, Address, Address2, City, State,
-                       ZipCode, Country, TaxID, Currency, Phone1, Phone2, Email,
+                       ZipCode, Country, TaxID, CurrencyEntry, CurrencyCode, Phone1, Phone2, Email,
                        WebSite, FacebookProfile, InstagramProfile, XProfile,
                        LogoFile, PrimaryColor, SecondaryColor, PaletteJson,
                        IsActive, CreatedBy))

@@ -23,7 +23,6 @@ public:
   bool Create(const omnisphere::dtos::CreateCompany &_company) const;
   bool Update(const omnisphere::dtos::UpdateCompany &_company, const std::vector<std::string>& mutationFields = {}) const;
   omnisphere::types::DataTable Read(const omnisphere::dtos::GetCompany &_company, const std::vector<std::string>& fields = {}) const;
-  bool EnsureDefaultExists() const;
 
 private:
   std::shared_ptr<omnisphere::data::DatabasePool> m_dbPool;

@@ -34,6 +34,9 @@ public:
   bool Exists(const omnisphere::enums::UserFilter &filter,
               const std::string &value) const;
 
+  bool HasSuperUser() const;
+  bool BootstrapSuperUser(const omnisphere::dtos::CreateUser &user) const;
+
   omnisphere::repositories::UserCursorPage
   GetPage(std::optional<int> afterEntry, int limit, const std::vector<std::string> &fields = {}) const;
 

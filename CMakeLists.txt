@@ -100,6 +100,8 @@ add_library(OmniCore SHARED
     Company/CompanyBrandingService.cpp
     Company/Repositories/CompanyBrandingRepository.cpp
     Company/Repositories/CompanyPortalFeatureRepository.cpp
+    Currency/Currency.cpp
+    Currency/Repositories/Currency.cpp
 )
 
 # --- Resolución de dependencias Omni ---

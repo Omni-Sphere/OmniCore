@@ -18,7 +18,8 @@ struct UpdateCompany {
   std::optional<int> ZipCode;
   std::optional<int> Country;
   std::optional<std::string> TaxID;
-  std::optional<int> Currency;
+  std::optional<int> CurrencyEntry;
+  std::optional<std::string> CurrencyCode;
   std::optional<std::string> Phone1;
   std::optional<std::string> Phone2;
   std::optional<std::string> Email;
@@ -31,13 +32,13 @@ struct UpdateCompany {
   std::optional<std::string> SecondaryColor;
   std::optional<std::string> PaletteJson;
   std::optional<bool> IsActive;
-  std::optional<int> LastUpdatedBy;
+  std::optional<std::string> LastUpdatedBy;
   std::optional<std::string> UpdateDate;
 };
 
 BOOST_DESCRIBE_STRUCT(UpdateCompany, (),
                       (Entry, Code, Name, CommercialName, Address, Address2, City, State,
-                       ZipCode, Country, TaxID, Currency, Phone1, Phone2, Email,
+                       ZipCode, Country, TaxID, CurrencyEntry, CurrencyCode, Phone1, Phone2, Email,
                        WebSite, FacebookProfile, InstagramProfile, XProfile,
                        LogoFile, PrimaryColor, SecondaryColor, PaletteJson,
                        IsActive, LastUpdatedBy, UpdateDate))

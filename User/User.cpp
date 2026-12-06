@@ -178,4 +178,24 @@ bool User::Delete(const std::string &code) const {
   return pimpl->user->Delete(code);
 }
 
+bool User::HasSuperUser() const {
+  return pimpl->user->HasSuperUser();
+}
+
+bool User::BootstrapSuperUser(const omnisphere::dtos::CreateUser &user) const {
+  if (pimpl->user->HasSuperUser()) {
+    throw std::runtime_error("System already initialized: a SuperUser already exists.");
+  }
+
+  omnisphere::dtos::CreateUser bootstrapDto = user;
+  bootstrapDto.SuperUser = true;
+  bootstrapDto.IsActive = true;
+  bootstrapDto.PasswordNeverExpires = true;
+  if (bootstrapDto.CreatedBy.empty()) {
+    bootstrapDto.CreatedBy = "SYSTEM";
+  }
+
+  return Add(bootstrapDto);
+}
+
 } // namespace omnisphere::services

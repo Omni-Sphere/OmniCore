@@ -204,8 +204,6 @@ namespace omnisphere::services
         // Fuente única: variable de entorno del contenedor de la API.
         const char* envSecret = std::getenv("OMNI_LICENSE_SECRET");
 
-        std::cout << "[LicenseService] Secreto HMAC: " << envSecret << std::endl;
-
         if (envSecret && *envSecret) 
             return std::string(envSecret);
 

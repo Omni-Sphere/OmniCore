@@ -56,9 +56,7 @@ bool Company::Modify(const omnisphere::models::SecurityContext& ctx, const omnis
   if (!m_repository) return false;
   auto mutableCompany = _company;
   if (ctx.isAuthenticated() && !mutableCompany.LastUpdatedBy.has_value()) {
-    try {
-      mutableCompany.LastUpdatedBy = std::stoi(ctx.userCode);
-    } catch (...) {}
+    mutableCompany.LastUpdatedBy = ctx.userCode;
   }
   return m_repository->Update(mutableCompany, mutationFields);
 }

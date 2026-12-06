@@ -6,16 +6,22 @@
 
 namespace omnisphere::dtos {
 struct BaseCreateDTO {
-  BaseCreateDTO(std::string _Code, std::string _Name, int _CreatedBy,
+  BaseCreateDTO(std::string _Code, std::string _Name, std::string _CreatedBy,
                 std::string _CreateDate)
       : Code(std::move(_Code)), Name(std::move(_Name)),
         CreatedBy(std::move(_CreatedBy)), CreateDate(std::move(_CreateDate)) {
     Validate();
   }
+  BaseCreateDTO(std::string _Code, std::string _Name, int _CreatedBy,
+                std::string _CreateDate)
+      : Code(std::move(_Code)), Name(std::move(_Name)),
+        CreatedBy(std::to_string(_CreatedBy)), CreateDate(std::move(_CreateDate)) {
+    Validate();
+  }
 
   const std::string Code;
   const std::string Name;
-  const int CreatedBy;
+  const std::string CreatedBy;
   const std::string CreateDate;
 
   void Validate() {

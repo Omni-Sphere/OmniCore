@@ -388,4 +388,17 @@ bool User::Delete(const std::string &code) const {
   }
 }
 
+bool User::HasSuperUser() const {
+  try {
+    auto db = database->Acquire();
+    auto dt = db->FetchPrepared(
+        R"(SELECT 1 FROM "Users" WHERE "SuperUser" = TRUE LIMIT 1)",
+        std::vector<omnisphere::types::SQLParam>{},
+        "User::HasSuperUser");
+    return dt.RowsCount() > 0;
+  } catch (const std::exception &e) {
+    throw std::runtime_error(std::string("[HasSuperUser Exception] ") + e.what());
+  }
+}
+
 } // namespace omnisphere::repositories
