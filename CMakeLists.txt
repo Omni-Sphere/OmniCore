@@ -18,7 +18,7 @@ else()
     endif()
     set(CMAKE_INSTALL_INCLUDEDIR "include/OmniSphere" CACHE PATH "Directorio de cabeceras" FORCE)
     set(CMAKE_INSTALL_LIBDIR "lib" CACHE PATH "Directorio de librerías" FORCE)
-    set(OMNI_BASE_DIR "${PROYECTOS_ROOT}/.omni-dev-sdk")
+    set(OMNI_BASE_DIR "${CMAKE_INSTALL_PREFIX}")
 endif()
 
 include(GNUInstallDirs)
