@@ -49,6 +49,9 @@ RUN set -e && \
     cmake --install /tmp/cppgraphqlgen-build && \
     cp /tmp/cppgraphqlgen-build/src/schemagen /usr/bin/ 2>/dev/null || true && \
     cp /usr/bin/cppgraphqlgen/schemagen /usr/bin/ 2>/dev/null || true && \
+    CPPGRAPHQL_CFG="$(find /usr -name 'cppgraphqlgen-config.cmake' -o -name 'cppgraphqlgenConfig.cmake' 2>/dev/null | head -n1)" && \
+    CPPGRAPHQL_DIR_FLAG="" && \
+    if [ -n "$CPPGRAPHQL_CFG" ]; then CPPGRAPHQL_DIR_FLAG="-Dcppgraphqlgen_DIR=$(dirname "$CPPGRAPHQL_CFG")"; fi && \
     rm -rf /tmp/src/cppgraphqlgen/build /tmp/cppgraphqlgen-build 2>/dev/null || true && \
     \
     # B. Determinar librerías y flags de OmniGraph según el ámbito (OMNISPHERE_SCOPE)
@@ -68,12 +71,14 @@ RUN set -e && \
     for LIB in $LIBS; do \
         rm -rf /tmp/src/${LIB}/build /tmp/${LIB}-build 2>/dev/null || true && \
         EXTRA_FLAGS="" && \
-        if [ "$LIB" = "OmniGraph" ]; then rm -rf /tmp/src/OmniGraph/GraphQL/Generated/* 2>/dev/null || true && EXTRA_FLAGS="$GRAPH_FLAGS"; fi && \
+        if [ "$LIB" = "OmniGraph" ]; then rm -rf /tmp/src/OmniGraph/GraphQL/Generated/* 2>/dev/null || true && EXTRA_FLAGS="$GRAPH_FLAGS $CPPGRAPHQL_DIR_FLAG"; fi && \
         cmake -B /tmp/${LIB}-build -S /tmp/src/${LIB} \
             -Wno-dev \
             -Wno-unused-cli \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_PREFIX_PATH=/usr \
+            -DOMNI_BASE_DIR=/usr \
             -DCMAKE_CXX_FLAGS="-fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE" \
             -DCMAKE_EXE_LINKER_FLAGS="-pie -Wl,-z,relro,-z,now" \
             -DFETCHCONTENT_SOURCE_DIR_OMNIUTILS=/tmp/src/OmniUtils \
