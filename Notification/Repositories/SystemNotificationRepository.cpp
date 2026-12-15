@@ -166,13 +166,20 @@ namespace omnisphere::repositories
         try
         {
             auto conn = m_dbPool->Acquire();
-            // Obtener usuarios con rol ADMIN, o usuarios que tengan el permiso explícito en su rol
+            // Usuarios SuperUser = true siempre reciben; usuarios regulares requieren
+            // rol activo con el permiso específico de notificación Y acceso al módulo del permiso.
             std::string sql = R"(
                 SELECT DISTINCT u."Code"
                 FROM "Users" u
-                JOIN "UserRoles" ur ON u."Code" = ur."UserCode" AND ur."IsActive" = true
+                LEFT JOIN "UserRoles" ur ON u."Code" = ur."UserCode" AND ur."IsActive" = true
                 LEFT JOIN "RolePermissions" rp ON ur."RoleCode" = rp."RoleCode" AND rp."IsActive" = true
-                WHERE u."IsActive" = true AND (ur."RoleCode" = 'ADMIN' OR rp."PermissionCode" = ?)
+                LEFT JOIN "Permissions" p ON p."Code" = rp."PermissionCode"
+                LEFT JOIN "RoleModules" rm ON ur."RoleCode" = rm."RoleCode" AND rm."ModuleCode" = p."ModuleCode" AND rm."IsActive" = true
+                WHERE u."IsActive" = true
+                  AND (
+                      u."SuperUser" = true
+                      OR (rp."PermissionCode" = ? AND (p."ModuleCode" IS NULL OR rm."ModuleCode" IS NOT NULL))
+                  )
             )";
 
             auto dt = conn->FetchPrepared(sql, { omnisphere::types::MakeSQLParam(permissionCode) });

@@ -1,5 +1,7 @@
 #include "Notification/SystemNotificationService.hpp"
 #include <OmniCore/Authorization/AuthGuard.hpp>
+#include <OmniUtils/Http/SubscriptionBroker.hpp>
+#include <boost/json.hpp>
 #include <iostream>
 
 namespace omnisphere::services
@@ -63,7 +65,39 @@ namespace omnisphere::services
             m_repo->AddRecipients(notifCode, recipients);
         }
 
-        // 4. Notificar a los clientes online conectados (vía SSE / deliver)
+        // 4. Despachar por WebSocket (graphql-transport-ws) únicamente a destinatarios autorizados
+        if (!recipients.empty())
+        {
+            try
+            {
+                boost::json::object notifObj;
+                notifObj["Code"] = notifCode;
+                notifObj["TypeCode"] = typeCode;
+                notifObj["Title"] = title;
+                notifObj["Message"] = message;
+                notifObj["ReferenceId"] = referenceId.has_value() ? boost::json::value(*referenceId) : boost::json::value(nullptr);
+                notifObj["MetadataJson"] = metaStr;
+                notifObj["IsRead"] = false;
+
+                boost::json::object dataPayload;
+                dataPayload["OnNotification"] = notifObj;
+
+                auto& broker = omnisphere::net::SubscriptionBroker::Instance();
+                for (const auto& uCode : recipients)
+                {
+                    if (!uCode.empty())
+                    {
+                        broker.Publish("notifications:" + uCode, dataPayload);
+                    }
+                }
+            }
+            catch (const std::exception& wsEx)
+            {
+                std::cerr << "[SystemNotificationService] Error al despachar WebSocket: " << wsEx.what() << std::endl;
+            }
+        }
+
+        // 5. Notificar callback adicional si está registrado
         if (m_onNotificationDispatched)
         {
             omnisphere::models::AppNotification item;
