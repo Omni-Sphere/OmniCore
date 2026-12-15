@@ -167,22 +167,47 @@ namespace omnisphere::repositories
         {
             auto conn = m_dbPool->Acquire();
             // Usuarios SuperUser = true siempre reciben; usuarios regulares requieren
-            // rol activo con el permiso específico de notificación Y acceso al módulo del permiso.
+            // permiso activo (por rol en modo 'R' o directo en modo 'P') Y acceso al módulo del permiso.
             std::string sql = R"(
                 SELECT DISTINCT u."Code"
                 FROM "Users" u
-                LEFT JOIN "UserRoles" ur ON u."Code" = ur."UserCode" AND ur."IsActive" = true
-                LEFT JOIN "RolePermissions" rp ON ur."RoleCode" = rp."RoleCode" AND rp."IsActive" = true
-                LEFT JOIN "Permissions" p ON p."Code" = rp."PermissionCode"
-                LEFT JOIN "RoleModules" rm ON ur."RoleCode" = rm."RoleCode" AND rm."ModuleCode" = p."ModuleCode" AND rm."IsActive" = true
+                LEFT JOIN "Permissions" p ON p."Code" = ?
+                LEFT JOIN "RolePermissions" rp
+                    ON u."PermissionMode" = 'R'
+                    AND u."RoleCode" = rp."RoleCode"
+                    AND rp."PermissionCode" = ?
+                    AND rp."IsActive" = true
+                LEFT JOIN "UserPermissions" up
+                    ON COALESCE(u."PermissionMode", 'P') <> 'R'
+                    AND u."Code" = up."UserCode"
+                    AND up."PermissionCode" = ?
+                    AND up."IsActive" = true
+                LEFT JOIN "RoleModules" rm
+                    ON u."RoleCode" = rm."RoleCode"
+                    AND rm."ModuleCode" = p."ModuleCode"
+                    AND rm."IsActive" = true
+                    AND rm."IsAllowed" = true
+                LEFT JOIN "UserModules" um
+                    ON u."Code" = um."UserCode"
+                    AND um."ModuleCode" = p."ModuleCode"
+                    AND um."IsActive" = true
+                    AND um."IsAllowed" = true
                 WHERE u."IsActive" = true
+                  AND COALESCE(u."IsCanceled", false) = false
                   AND (
                       u."SuperUser" = true
-                      OR (rp."PermissionCode" = ? AND (p."ModuleCode" IS NULL OR rm."ModuleCode" IS NOT NULL))
+                      OR (
+                          (rp."PermissionCode" IS NOT NULL OR up."PermissionCode" IS NOT NULL)
+                          AND (p."ModuleCode" IS NULL OR rm."ModuleCode" IS NOT NULL OR um."ModuleCode" IS NOT NULL)
+                      )
                   )
             )";
 
-            auto dt = conn->FetchPrepared(sql, { omnisphere::types::MakeSQLParam(permissionCode) });
+            auto dt = conn->FetchPrepared(sql, {
+                omnisphere::types::MakeSQLParam(permissionCode),
+                omnisphere::types::MakeSQLParam(permissionCode),
+                omnisphere::types::MakeSQLParam(permissionCode)
+            });
             std::vector<std::string> users;
             size_t count = dt.RowsCount();
             for (size_t i = 0; i < count; ++i)
