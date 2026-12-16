@@ -27,10 +27,7 @@ namespace omnisphere::services
         const std::optional<std::string>& typeCode,
         const std::optional<std::string>& channel) const
     {
-        if (m_authService)
-        {
-            omnisphere::authorization::RequirePermission(m_authService, ctx, "MOD_NOTIFICATIONS", "CORE_NOTIF_CONFIG");
-        }
+        AUTHORIZE(ctx, "MOD_INTEGRATIONS", "CORE_NOTIF_CONFIG");
         if (!m_repo) return {};
         return m_repo->GetAll(typeCode, channel);
     }
@@ -39,10 +36,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const std::string& code) const
     {
-        if (m_authService)
-        {
-            omnisphere::authorization::RequirePermission(m_authService, ctx, "MOD_NOTIFICATIONS", "CORE_NOTIF_CONFIG");
-        }
+        AUTHORIZE(ctx, "MOD_INTEGRATIONS", "CORE_NOTIF_CONFIG");
         if (!m_repo) return std::nullopt;
         return m_repo->GetByCode(code);
     }
@@ -60,10 +54,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const omnisphere::dtos::SaveNotificationTemplateInput& input) const
     {
-        if (m_authService)
-        {
-            omnisphere::authorization::RequirePermission(m_authService, ctx, "MOD_NOTIFICATIONS", "CORE_NOTIF_CONFIG");
-        }
+        AUTHORIZE(ctx, "MOD_INTEGRATIONS", "CORE_NOTIF_CONFIG");
         if (!m_repo) return std::nullopt;
 
         auto dto = input;
@@ -78,10 +69,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const std::string& code) const
     {
-        if (m_authService)
-        {
-            omnisphere::authorization::RequirePermission(m_authService, ctx, "MOD_NOTIFICATIONS", "CORE_NOTIF_CONFIG");
-        }
+        AUTHORIZE(ctx, "MOD_INTEGRATIONS", "CORE_NOTIF_CONFIG");
         if (!m_repo) return false;
         return m_repo->Delete(code);
     }
