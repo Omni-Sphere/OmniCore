@@ -65,6 +65,8 @@ add_library(OmniCore SHARED
     Notification/WhatsAppWebhookRouter.cpp
     Notification/SystemNotificationService.cpp
     Notification/Repositories/SystemNotificationRepository.cpp
+    Notification/NotificationTemplateService.cpp
+    Notification/Repositories/NotificationTemplateRepository.cpp
     Payment/StripeService.cpp
     Payment/Repositories/StripeRepository.cpp
     Payment/StripeWebhookHandler.cpp
