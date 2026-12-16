@@ -16,7 +16,8 @@ namespace omnisphere::services
     SystemNotificationService::SystemNotificationService(
         std::shared_ptr<omnisphere::data::DatabasePool> dbPool,
         std::shared_ptr<omnisphere::services::Authorization> authService)
-        : m_repo(std::make_shared<omnisphere::repositories::SystemNotificationRepository>(std::move(dbPool))),
+        : m_repo(std::make_shared<omnisphere::repositories::SystemNotificationRepository>(dbPool)),
+          m_templateService(std::make_shared<omnisphere::services::NotificationTemplateService>(dbPool, authService)),
           m_authService(std::move(authService))
     {
     }
@@ -50,22 +51,41 @@ namespace omnisphere::services
             return true;
         }
 
-        // 2. Crear el registro maestro de la notificación en BD
+        // 2. Resolver plantilla dinámica desde BD (si existe) con interpolación {{variable}}
         std::string metaStr = metadataJson.empty() ? "{}" : metadataJson;
-        std::string notifCode = m_repo->CreateNotification(typeCode, title, message, referenceId, metaStr, createdBy);
+        std::string resolvedTitle = title;
+        std::string resolvedMessage = message;
+        if (m_templateService)
+        {
+            auto tplOpt = m_templateService->GetActiveByTypeCode(typeCode, "IN_APP", "es");
+            if (tplOpt.has_value())
+            {
+                if (!tplOpt->titleTemplate.empty())
+                {
+                    resolvedTitle = NotificationTemplateService::RenderTemplate(tplOpt->titleTemplate, metaStr);
+                }
+                if (!tplOpt->messageTemplate.empty())
+                {
+                    resolvedMessage = NotificationTemplateService::RenderTemplate(tplOpt->messageTemplate, metaStr);
+                }
+            }
+        }
+
+        // 3. Crear el registro maestro de la notificación en BD
+        std::string notifCode = m_repo->CreateNotification(typeCode, resolvedTitle, resolvedMessage, referenceId, metaStr, createdBy);
         if (notifCode.empty())
         {
             return false;
         }
 
-        // 3. Obtener usuarios autorizados según el permiso configurado
+        // 4. Obtener usuarios autorizados según el permiso configurado
         auto recipients = m_repo->GetUsersWithPermission(configOpt->requiredPermission);
         if (!recipients.empty())
         {
             m_repo->AddRecipients(notifCode, recipients);
         }
 
-        // 4. Despachar por WebSocket (graphql-transport-ws) únicamente a destinatarios autorizados
+        // 5. Despachar por WebSocket (graphql-transport-ws) únicamente a destinatarios autorizados
         if (!recipients.empty())
         {
             try
@@ -73,8 +93,8 @@ namespace omnisphere::services
                 boost::json::object notifObj;
                 notifObj["Code"] = notifCode;
                 notifObj["TypeCode"] = typeCode;
-                notifObj["Title"] = title;
-                notifObj["Message"] = message;
+                notifObj["Title"] = resolvedTitle;
+                notifObj["Message"] = resolvedMessage;
                 notifObj["ReferenceId"] = referenceId.has_value() ? boost::json::value(*referenceId) : boost::json::value(nullptr);
                 notifObj["MetadataJson"] = metaStr;
                 notifObj["IsRead"] = false;

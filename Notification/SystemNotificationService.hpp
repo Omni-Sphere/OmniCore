@@ -1,5 +1,6 @@
 #pragma once
 #include "Notification/Repositories/SystemNotificationRepository.hpp"
+#include "Notification/NotificationTemplateService.hpp"
 #include <OmniCore/Authorization/Models/SecurityContext.hpp>
 #include <OmniCore/Authorization/Authorization.hpp>
 #include <functional>
@@ -14,6 +15,7 @@ namespace omnisphere::services
     {
     private:
         std::shared_ptr<omnisphere::repositories::SystemNotificationRepository> m_repo;
+        std::shared_ptr<omnisphere::services::NotificationTemplateService> m_templateService;
         std::shared_ptr<omnisphere::services::Authorization> m_authService;
         // Callback para disparar el deliver de GraphQL / SSE
         std::function<void(const omnisphere::models::AppNotification&)> m_onNotificationDispatched;

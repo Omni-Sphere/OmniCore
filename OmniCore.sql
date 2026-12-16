@@ -443,6 +443,28 @@ CREATE TABLE IF NOT EXISTS "NotificationRecipients" (
     CONSTRAINT "UQ_Notification_User" UNIQUE ("NotificationCode", "UserCode")
 );
 
+CREATE TABLE IF NOT EXISTS "NotificationTemplates" (
+    "Entry" SERIAL PRIMARY KEY,
+    "Code" VARCHAR(80) NOT NULL UNIQUE,
+    "TypeCode" VARCHAR(50) NOT NULL,
+    "Channel" VARCHAR(30) NOT NULL DEFAULT 'IN_APP',
+    "Locale" VARCHAR(10) NOT NULL DEFAULT 'es',
+    "TitleTemplate" VARCHAR(250) NOT NULL,
+    "MessageTemplate" TEXT NOT NULL,
+    "VariablesJson" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT true,
+    "CreatedBy" VARCHAR(50) NOT NULL DEFAULT 'SYSTEM',
+    "CreateDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "LastUpdatedBy" VARCHAR(50),
+    "UpdateDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "UQ_NotificationTemplates_Code" UNIQUE ("Code"),
+    CONSTRAINT "UQ_NotificationTemplates_Type_Channel_Locale" UNIQUE ("TypeCode", "Channel", "Locale"),
+    CONSTRAINT "FK_NotificationTemplates_TypeCode" FOREIGN KEY ("TypeCode") REFERENCES "NotificationTypeConfigs"("Code") ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "IX_NotificationTemplates_Type_Channel"
+ON "NotificationTemplates" ("TypeCode", "Channel") WHERE "IsActive" = true;
+
 CREATE INDEX IF NOT EXISTS "IX_NotificationRecipients_User_Unread" 
 ON "NotificationRecipients" ("UserCode") WHERE "IsRead" = false;
 
