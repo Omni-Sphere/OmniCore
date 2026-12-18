@@ -1518,3 +1518,113 @@ VALUES
     ('FEAT-002', 1, 'Viaje 100% Seguro', 'Unidades en excelente estado y choferes auditados.', 'verified_user', 'emerald', 2, true, 'system'),
     ('FEAT-003', 1, 'Puntualidad', 'Salidas programadas y espera segura post-evento.', 'schedule', 'amber', 3, true, 'system')
 ON CONFLICT ("Code") DO NOTHING;
+
+
+-- =============================================================================
+-- Core Internal Chat (Mensajería Interna en Tiempo Real para /admin)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS "NotificationTemplates" (
+    "Entry" SERIAL PRIMARY KEY,
+    "Code" VARCHAR(80) NOT NULL UNIQUE,
+    "TypeCode" VARCHAR(50) NOT NULL,
+    "Channel" VARCHAR(30) NOT NULL DEFAULT 'IN_APP',
+    "Locale" VARCHAR(10) NOT NULL DEFAULT 'es',
+    "TitleTemplate" VARCHAR(250) NOT NULL,
+    "MessageTemplate" TEXT NOT NULL,
+    "VariablesJson" TEXT,
+    "IsActive" BOOLEAN NOT NULL DEFAULT true,
+    "CreatedBy" VARCHAR(50) NOT NULL DEFAULT 'SYSTEM',
+    "CreateDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "LastUpdatedBy" VARCHAR(50),
+    "UpdateDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "UQ_NotificationTemplates_Code" UNIQUE ("Code"),
+    CONSTRAINT "UQ_NotificationTemplates_Type_Channel_Locale" UNIQUE ("TypeCode", "Channel", "Locale"),
+    CONSTRAINT "FK_NotificationTemplates_TypeCode" FOREIGN KEY ("TypeCode") REFERENCES "NotificationTypeConfigs"("Code") ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "IX_NotificationTemplates_Type_Channel"
+ON "NotificationTemplates" ("TypeCode", "Channel") WHERE "IsActive" = true;
+
+CREATE TABLE IF NOT EXISTS "InternalConversations" (
+    "Entry" SERIAL PRIMARY KEY,
+    "Code" VARCHAR(50) NOT NULL UNIQUE,
+    "Type" VARCHAR(20) NOT NULL DEFAULT 'DIRECT',
+    "Name" VARCHAR(150),
+    "LastMessageText" TEXT,
+    "LastMessageDate" TIMESTAMP WITHOUT TIME ZONE,
+    "LastSenderCode" VARCHAR(50),
+    "IsActive" BOOLEAN NOT NULL DEFAULT true,
+    "CreatedBy" VARCHAR(50) NOT NULL DEFAULT 'SYSTEM',
+    "CreateDate" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "UpdateDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "InternalConversationParticipants" (
+    "Entry" SERIAL PRIMARY KEY,
+    "ConversationEntry" INT NOT NULL REFERENCES "InternalConversations"("Entry") ON DELETE CASCADE,
+    "UserCode" VARCHAR(50) NOT NULL,
+    "UnreadCount" INT NOT NULL DEFAULT 0,
+    "LastReadMessageEntry" INT,
+    "LastReadDate" TIMESTAMP WITHOUT TIME ZONE,
+    "JoinedDate" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "IsActive" BOOLEAN NOT NULL DEFAULT true,
+    CONSTRAINT "UQ_InternalConvParticipant" UNIQUE ("ConversationEntry", "UserCode")
+);
+
+CREATE TABLE IF NOT EXISTS "InternalMessages" (
+    "Entry" SERIAL PRIMARY KEY,
+    "Code" VARCHAR(50) NOT NULL UNIQUE,
+    "ConversationEntry" INT NOT NULL REFERENCES "InternalConversations"("Entry") ON DELETE CASCADE,
+    "SenderUserCode" VARCHAR(50) NOT NULL,
+    "MessageType" VARCHAR(30) NOT NULL DEFAULT 'TEXT',
+    "Content" TEXT NOT NULL,
+    "MediaUrl" TEXT,
+    "MediaFileName" VARCHAR(255),
+    "ReplyToMessageEntry" INT,
+    "IsEdited" BOOLEAN NOT NULL DEFAULT false,
+    "IsDeleted" BOOLEAN NOT NULL DEFAULT false,
+    "CreateDate" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS "IX_InternalConvParticipants_User"
+ON "InternalConversationParticipants" ("UserCode", "IsActive");
+
+CREATE INDEX IF NOT EXISTS "IX_InternalMessages_Conv_Entry"
+ON "InternalMessages" ("ConversationEntry", "Entry" DESC);
+
+INSERT INTO "Identities" ("Domain", "Prefix1", "CurrentSequence") VALUES
+    ('InternalConversation', 'INC', 0),
+    ('InternalMessage', 'INM', 0)
+ON CONFLICT ("Domain") DO NOTHING;
+
+INSERT INTO "Modules" ("Code", "Name", "Description", "Icon", "SortOrder", "IsActive", "CreatedBy") VALUES
+    ('MOD_INTERNAL_CHAT', 'Chat Interno', 'Mensajería instantánea interna entre usuarios del sistema', 'forum', 18, true, 'system')
+ON CONFLICT ("Code") DO UPDATE SET
+    "Name" = EXCLUDED."Name",
+    "Description" = EXCLUDED."Description",
+    "Icon" = EXCLUDED."Icon",
+    "IsActive" = true;
+
+INSERT INTO "Permissions" ("Code", "Name", "Description", "ModuleCode", "IsActive", "CreatedBy") VALUES
+    ('CORE_CHAT_VIEW', 'Acceder al Chat Interno', 'Permite ver conversaciones internas y directorio de usuarios', 'MOD_INTERNAL_CHAT', true, 'system'),
+    ('CORE_CHAT_SEND', 'Enviar Mensajes Internos', 'Permite iniciar conversaciones directas y enviar mensajes', 'MOD_INTERNAL_CHAT', true, 'system'),
+    ('CORE_CHAT_GROUP_MANAGE', 'Gestionar Grupos Internos', 'Permite crear y administrar conversaciones grupales', 'MOD_INTERNAL_CHAT', true, 'system'),
+    ('CORE_CHAT_NOTIF', 'Recibir Alertas de Chat Interno', 'Permite recibir notificaciones de nuevos mensajes internos', 'MOD_INTERNAL_CHAT', true, 'system')
+ON CONFLICT ("Code") DO UPDATE SET
+    "Name" = EXCLUDED."Name",
+    "Description" = EXCLUDED."Description",
+    "ModuleCode" = EXCLUDED."ModuleCode",
+    "IsActive" = true;
+
+INSERT INTO "NotificationTypeConfigs" ("Code", "Name", "Description", "ModuleCode", "RequiredPermission", "IsEnabled", "CreatedBy")
+VALUES
+    ('INTERNAL_CHAT_MESSAGE', 'Mensaje de Chat Interno', 'Notifica cuando un compañero envía un mensaje en el chat interno', 'MOD_INTERNAL_CHAT', 'CORE_CHAT_NOTIF', true, 'system')
+ON CONFLICT ("Code") DO UPDATE SET
+    "ModuleCode" = EXCLUDED."ModuleCode",
+    "RequiredPermission" = EXCLUDED."RequiredPermission",
+    "IsEnabled" = true;
+
+INSERT INTO "NotificationTemplates" ("Code", "TypeCode", "Channel", "Locale", "TitleTemplate", "MessageTemplate", "VariablesJson", "IsActive", "CreatedBy")
+VALUES
+    ('TPL_INTERNAL_CHAT_MESSAGE_ES', 'INTERNAL_CHAT_MESSAGE', 'IN_APP', 'es', 'Mensaje de {SENDER_NAME}', '{MESSAGE_PREVIEW}', '["SENDER_CODE","SENDER_NAME","CONVERSATION_ENTRY","MESSAGE_PREVIEW"]', true, 'system')
+ON CONFLICT ("Code") DO NOTHING;

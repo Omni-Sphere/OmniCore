@@ -23,6 +23,7 @@ namespace omnisphere::enums
         MOD_USERS,
         MOD_ROLES,
         MOD_EMPLOYEES,
+        MOD_INTERNAL_CHAT,
         UNKNOWN
     };
 
@@ -47,6 +48,7 @@ namespace omnisphere::enums
             case ModuleType::MOD_USERS: return "MOD_USERS";
             case ModuleType::MOD_ROLES: return "MOD_ROLES";
             case ModuleType::MOD_EMPLOYEES: return "MOD_EMPLOYEES";
+            case ModuleType::MOD_INTERNAL_CHAT: return "MOD_INTERNAL_CHAT";
             default: return "UNKNOWN";
         }
     }
@@ -70,6 +72,7 @@ namespace omnisphere::enums
         if (str == "MOD_USERS") return ModuleType::MOD_USERS;
         if (str == "MOD_ROLES") return ModuleType::MOD_ROLES;
         if (str == "MOD_EMPLOYEES") return ModuleType::MOD_EMPLOYEES;
+        if (str == "MOD_INTERNAL_CHAT") return ModuleType::MOD_INTERNAL_CHAT;
         return ModuleType::UNKNOWN;
     }
 }

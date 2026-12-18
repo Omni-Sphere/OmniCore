@@ -42,6 +42,17 @@ namespace omnisphere::services
             const std::string& createdBy = "SYSTEM"
         );
 
+        // Disparo dirigido únicamente a un subconjunto de usuarios específicos (ej: participantes de un chat privado)
+        bool EmitTargetedEvent(
+            const std::string& typeCode,
+            const std::string& title,
+            const std::string& message,
+            const std::vector<std::string>& targetUserCodes,
+            const std::optional<std::string>& referenceId = std::nullopt,
+            const std::string& metadataJson = "{}",
+            const std::string& createdBy = "SYSTEM"
+        );
+
         // Catálogo y configuración
         std::vector<omnisphere::models::NotificationTypeConfig> GetTypeConfigs(const omnisphere::models::SecurityContext& ctx) const;
         bool UpdateTypeConfig(
