@@ -143,6 +143,85 @@ namespace omnisphere::services
         return true;
     }
 
+    bool SystemNotificationService::EmitTargetedEvent(
+        const std::string& typeCode,
+        const std::string& title,
+        const std::string& message,
+        const std::vector<std::string>& targetUserCodes,
+        const std::optional<std::string>& referenceId,
+        const std::string& metadataJson,
+        const std::string& createdBy)
+    {
+        if (!m_repo || targetUserCodes.empty()) return false;
+
+        auto configOpt = m_repo->GetTypeConfigByCode(typeCode);
+        if (!configOpt.has_value() || !configOpt->isEnabled)
+        {
+            return false;
+        }
+
+        // Intersecar targetUserCodes con los usuarios autorizados para este permiso
+        auto permitted = m_repo->GetUsersWithPermission(configOpt->requiredPermission);
+        std::vector<std::string> recipients;
+        for (const auto& target : targetUserCodes)
+        {
+            if (target.empty()) continue;
+            for (const auto& p : permitted)
+            {
+                if (p == target)
+                {
+                    recipients.push_back(target);
+                    break;
+                }
+            }
+        }
+        if (recipients.empty()) return true;
+
+        std::string metaStr = metadataJson.empty() ? "{}" : metadataJson;
+        std::string resolvedTitle = title;
+        std::string resolvedMessage = message;
+        if (m_templateService)
+        {
+            auto tplOpt = m_templateService->GetActiveByTypeCode(typeCode, "IN_APP", "es");
+            if (tplOpt.has_value())
+            {
+                if (!tplOpt->titleTemplate.empty())
+                    resolvedTitle = NotificationTemplateService::RenderTemplate(tplOpt->titleTemplate, metaStr);
+                if (!tplOpt->messageTemplate.empty())
+                    resolvedMessage = NotificationTemplateService::RenderTemplate(tplOpt->messageTemplate, metaStr);
+            }
+        }
+
+        std::string notifCode = m_repo->CreateNotification(typeCode, resolvedTitle, resolvedMessage, referenceId, metaStr, createdBy);
+        if (notifCode.empty()) return false;
+
+        m_repo->AddRecipients(notifCode, recipients);
+
+        try
+        {
+            boost::json::object notifObj;
+            notifObj["Code"] = notifCode;
+            notifObj["TypeCode"] = typeCode;
+            notifObj["Title"] = resolvedTitle;
+            notifObj["Message"] = resolvedMessage;
+            notifObj["ReferenceId"] = referenceId.has_value() ? boost::json::value(*referenceId) : boost::json::value(nullptr);
+            notifObj["MetadataJson"] = metaStr;
+            notifObj["IsRead"] = false;
+
+            boost::json::object dataPayload;
+            dataPayload["OnNotification"] = notifObj;
+
+            auto& broker = omnisphere::net::SubscriptionBroker::Instance();
+            for (const auto& uCode : recipients)
+            {
+                broker.Publish("notifications:" + uCode, dataPayload);
+            }
+        }
+        catch (...) {}
+
+        return true;
+    }
+
     std::vector<omnisphere::models::NotificationTypeConfig> SystemNotificationService::GetTypeConfigs(
         const omnisphere::models::SecurityContext& ctx) const
     {

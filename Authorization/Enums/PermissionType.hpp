@@ -57,6 +57,12 @@ namespace omnisphere::enums
         // Membresías y Planes
         CORE_MEMBERSHIP_MANAGE,
 
+        // Chat Interno
+        CORE_CHAT_VIEW,
+        CORE_CHAT_SEND,
+        CORE_CHAT_GROUP_MANAGE,
+        CORE_CHAT_NOTIF,
+
         // ==========================================
         // 2. ROUTE DOMAIN (OmniRoute - Transporte & Eventos)
         // ==========================================
@@ -229,6 +235,10 @@ namespace omnisphere::enums
             case PermissionType::INTEGRATION_TEST: return "CORE_INTEGRATION_TEST";
             case PermissionType::NOTIF_STAFF_MANAGE: return "CORE_NOTIF_STAFF";
             case PermissionType::MEMBERSHIPS_MANAGE: return "CORE_MEMBERSHIP_MANAGE";
+            case PermissionType::CORE_CHAT_VIEW: return "CORE_CHAT_VIEW";
+            case PermissionType::CORE_CHAT_SEND: return "CORE_CHAT_SEND";
+            case PermissionType::CORE_CHAT_GROUP_MANAGE: return "CORE_CHAT_GROUP_MANAGE";
+            case PermissionType::CORE_CHAT_NOTIF: return "CORE_CHAT_NOTIF";
             case PermissionType::ROUTE_USER_CREATE: return "CORE_USER_CREATE";
             case PermissionType::ROUTE_USER_UPDATE: return "CORE_USER_UPDATE";
             case PermissionType::ROUTE_USER_DELETE: return "CORE_USER_DELETE";
@@ -281,6 +291,10 @@ namespace omnisphere::enums
         if (str == "CORE_INTEGRATION_TEST") return PermissionType::CORE_INTEGRATION_TEST;
         if (str == "CORE_NOTIF_STAFF") return PermissionType::CORE_NOTIF_STAFF;
         if (str == "CORE_MEMBERSHIP_MANAGE") return PermissionType::CORE_MEMBERSHIP_MANAGE;
+        if (str == "CORE_CHAT_VIEW") return PermissionType::CORE_CHAT_VIEW;
+        if (str == "CORE_CHAT_SEND") return PermissionType::CORE_CHAT_SEND;
+        if (str == "CORE_CHAT_GROUP_MANAGE") return PermissionType::CORE_CHAT_GROUP_MANAGE;
+        if (str == "CORE_CHAT_NOTIF") return PermissionType::CORE_CHAT_NOTIF;
 
         // ROUTE
         if (str == "ROUTE_OVERVIEW_EXPORT") return PermissionType::ROUTE_OVERVIEW_EXPORT;

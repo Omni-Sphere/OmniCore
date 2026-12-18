@@ -67,6 +67,8 @@ add_library(OmniCore SHARED
     Notification/Repositories/SystemNotificationRepository.cpp
     Notification/NotificationTemplateService.cpp
     Notification/Repositories/NotificationTemplateRepository.cpp
+    Chat/InternalChatService.cpp
+    Chat/Repositories/InternalChatRepository.cpp
     Payment/StripeService.cpp
     Payment/Repositories/StripeRepository.cpp
     Payment/StripeWebhookHandler.cpp
@@ -260,6 +262,10 @@ set(
     Company/DTOs
     Company/Models
     Company/Repositories
+    Chat
+    Chat/DTOs
+    Chat/Models
+    Chat/Repositories
 )
 
 foreach(DIR ${HEADER_DIRS})
