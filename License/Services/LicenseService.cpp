@@ -67,41 +67,8 @@ namespace omnisphere::services
     }
 
     // =========================================================================
-    // Criptografía Ed25519 (libsodium)
+    // Verificación Criptográfica Ed25519 (SOLO llave pública)
     // =========================================================================
-
-    std::pair<std::string, std::string> LicenseService::GenerateEd25519Keypair()
-    {
-        EnsureSodiumInit();
-        unsigned char pk[crypto_sign_PUBLICKEYBYTES];
-        unsigned char sk[crypto_sign_SECRETKEYBYTES];
-        crypto_sign_keypair(pk, sk);
-
-        std::string pkB64 = omnisphere::utils::Base64::Encode(
-            std::string(reinterpret_cast<const char*>(pk), sizeof(pk)));
-        std::string skB64 = omnisphere::utils::Base64::Encode(
-            std::string(reinterpret_cast<const char*>(sk), sizeof(sk)));
-        sodium_memzero(sk, sizeof(sk));
-        return {pkB64, skB64};
-    }
-
-    std::string LicenseService::GenerateSubscriptionKey()
-    {
-        EnsureSodiumInit();
-        unsigned char raw[8];
-        randombytes_buf(raw, sizeof(raw));
-
-        std::ostringstream oss;
-        oss << "OLIC";
-        for (size_t i = 0; i < sizeof(raw); i += 2)
-        {
-            oss << "-"
-                << std::uppercase << std::hex << std::setfill('0')
-                << std::setw(2) << static_cast<int>(raw[i])
-                << std::setw(2) << static_cast<int>(raw[i + 1]);
-        }
-        return oss.str();
-    }
 
     bool LicenseService::VerifyEd25519Signature(
         const std::string& encodedPayload,
@@ -128,70 +95,6 @@ namespace omnisphere::services
         {
             return false;
         }
-    }
-
-    // =========================================================================
-    // Generación de Token Firmado Ed25519 (solo en OmniLicenseAPI)
-    // =========================================================================
-
-    std::string LicenseService::GenerateKey(
-        const LicenseParams& params,
-        const std::string& ed25519PrivateKeyB64)
-    {
-        EnsureSodiumInit();
-        if (ed25519PrivateKeyB64.empty())
-            throw LicenseException("Llave privada Ed25519 no configurada. No se puede firmar la licencia.");
-
-        if (params.expiresAt.empty())
-            throw LicenseException("Se requiere fecha de expiración (expiresAt) para generar la licencia.");
-
-        if (params.clientName.empty())
-            throw LicenseException("Se requiere nombre de la empresa (clientName) para generar la licencia.");
-
-        std::string skBytes = omnisphere::utils::Base64::Decode(ed25519PrivateKeyB64);
-        if (skBytes.size() != crypto_sign_SECRETKEYBYTES)
-            throw LicenseException("Llave privada Ed25519 inválida (longitud incorrecta).");
-
-        std::string issuedAt = params.issuedAt;
-        if (issuedAt.empty())
-        {
-            std::time_t t = std::time(nullptr);
-            char buf[16];
-            std::strftime(buf, sizeof(buf), "%Y-%m-%d", std::localtime(&t));
-            issuedAt = buf;
-        }
-
-        boost::json::array modulesArr;
-        for (const auto& mod : params.modules)
-            modulesArr.push_back(boost::json::value(boost::json::string_view(mod)));
-
-        boost::json::object payload;
-        if (!params.subjectCode.empty())
-            payload["sub"] = params.subjectCode;
-        payload["client"]  = params.clientName;
-        payload["issuer"]  = params.issuer.empty() ? omnisphere::license::OMNILICENSE_ISSUER : params.issuer;
-        payload["iat"]     = issuedAt;
-        payload["exp"]     = params.expiresAt;
-        payload["rev"]     = params.revision > 0 ? params.revision : 1;
-        payload["modules"] = modulesArr;
-
-        std::string payloadJson = boost::json::serialize(payload);
-        std::string encodedPayload = omnisphere::utils::Base64::EncodeUrl(payloadJson);
-
-        unsigned char sig[crypto_sign_BYTES];
-        unsigned long long sigLen = 0;
-        crypto_sign_detached(
-            sig,
-            &sigLen,
-            reinterpret_cast<const unsigned char*>(encodedPayload.data()),
-            encodedPayload.size(),
-            reinterpret_cast<const unsigned char*>(skBytes.data())
-        );
-
-        std::string sigB64Url = omnisphere::utils::Base64::EncodeUrl(
-            std::string(reinterpret_cast<const char*>(sig), static_cast<size_t>(sigLen)));
-
-        return "OMNI-" + encodedPayload + "." + sigB64Url;
     }
 
     // =========================================================================

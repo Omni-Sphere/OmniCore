@@ -39,18 +39,6 @@ namespace omnisphere::services
             : std::runtime_error(message) {}
     };
 
-    /// Parámetros para generar una nueva licencia firmada con Ed25519
-    struct LicenseParams
-    {
-        std::string subjectCode;
-        std::string clientName;
-        std::string issuer = omnisphere::license::OMNILICENSE_ISSUER;
-        std::string issuedAt;           // "YYYY-MM-DD" — vacío = hoy
-        std::string expiresAt;          // "YYYY-MM-DD" ("2099-12-31" = Permanente)
-        int revision = 1;
-        std::vector<std::string> modules;
-    };
-
     class LicenseService
     {
     public:
@@ -65,17 +53,8 @@ namespace omnisphere::services
         static void SetSharedInstance(std::shared_ptr<LicenseService> instance);
 
         // -----------------------------------------------------------------------
-        // Generación (solo disponible cuando se provee la llave privada Ed25519)
+        // Verificación criptográfica Ed25519 (SOLO lectura/validación con llave pública)
         // -----------------------------------------------------------------------
-
-        /// Genera una nueva licencia firmada con Ed25519 usando una llave privada Base64 (64 bytes).
-        static std::string GenerateKey(const LicenseParams& params, const std::string& ed25519PrivateKeyB64);
-
-        /// Genera un nuevo par de llaves Ed25519 {publicKeyB64, privateKeyB64}.
-        static std::pair<std::string, std::string> GenerateEd25519Keypair();
-
-        /// Genera una SubscriptionKey aleatoria para un cliente (OLIC-XXXX-XXXX-XXXX-XXXX).
-        static std::string GenerateSubscriptionKey();
 
         /// Verifica una firma Ed25519 de un token OMNI-... contra la llave pública compilada.
         static bool VerifyEd25519Signature(const std::string& encodedPayload, const std::string& providedSigB64Url);
