@@ -2,40 +2,46 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include "License/Models/LicenseAuthorityKey.hpp"
 
 // =============================================================================
 // SystemLicense.hpp
-// Modelo de datos para una OmniLicense API Key decodificada.
-// El payload se extrae de la API Key firmada — nunca se almacena en claro
-// más que en memoria RAM durante el ciclo de vida del servidor.
+// Modelo de datos para una licencia firmada con Ed25519 (OmniLicense).
 // =============================================================================
 
 namespace omnisphere::models
 {
-    /// Representa una licencia activa decodificada desde una OmniLicense API Key.
-    /// Campos cargados en RAM al arrancar el servidor o al activar una nueva key.
+    /// Representa una licencia activa decodificada desde un token firmado OMNI-...
     struct SystemLicense
     {
-        /// Código único de la licencia en BD (ej. "LIC1")
+        /// Código único de la licencia en BD local (ej. "ACTIVE_LICENSE")
         std::string code;
 
-        /// La API Key completa: OMNI-<Base64URL_payload>.<Base64URL_sig>
+        /// Código de cliente emitido por OmniLicenseAPI (ej. "CLI1")
+        std::string subjectCode;
+
+        /// Token firmado completo: OMNI-<Base64URL_payload>.<Base64URL_ed25519_sig>
         std::string apiKey;
+
+        /// Clave de suscripción aleatoria del cliente para sincronización online (en RAM texto claro, en BD Base64)
+        std::string subscriptionKey;
 
         /// Nombre del cliente/organización licenciado
         std::string clientName;
 
-        /// Emisor de la licencia (por defecto "OmniSphere Authority")
-        std::string issuer;
+        /// Emisor de la licencia ("OmniLicense")
+        std::string issuer = omnisphere::license::OMNILICENSE_ISSUER;
 
         /// Fecha de emisión en formato ISO "YYYY-MM-DD"
         std::string issuedAt;
 
-        /// Fecha de expiración en formato ISO "YYYY-MM-DD"
+        /// Fecha de expiración en formato ISO "YYYY-MM-DD" ("2099-12-31" = Permanente)
         std::string expiresAt;
 
+        /// Número de revisión incremental emitido por OmniLicenseAPI
+        int revision = 1;
+
         /// Conjunto de códigos de módulo activos (lookup O(1))
-        /// Ejemplo: {"MODULE_WHATSAPP", "MODULE_STRIPE", "MODULE_ANALYTICS"}
         std::unordered_set<std::string> modules;
 
         /// true si la licencia está activa y no ha expirado
@@ -43,6 +49,12 @@ namespace omnisphere::models
 
         /// Días restantes de vigencia (calculado al momento de la carga)
         int daysRemaining = 0;
+
+        /// Evalúa dinámicamente si la licencia es permanente (sin columna extra en BD)
+        bool IsPermanent() const
+        {
+            return expiresAt == omnisphere::license::OMNILICENSE_PERMANENT_DATE;
+        }
 
         /// Convierte los módulos activos a vector para serialización
         std::vector<std::string> GetModuleList() const

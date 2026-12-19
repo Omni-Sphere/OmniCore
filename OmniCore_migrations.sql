@@ -594,7 +594,7 @@ VALUES
     ('MERCADOPAGO', 'Mercado Pago', 'Mercado Pago (Tarjeta / Wallet)', 'PAYMENT', 'MercadoPagoSettings', 'MODULE_MERCADOPAGO', 'PublicKey,AccessToken', 'Plataforma de pagos y billetera virtual en América Latina.', true),
     ('OPENPAY', 'OpenPay', 'OpenPay BBVA (Tarjeta / Paynet)', 'PAYMENT', 'OpenPaySettings', 'MODULE_OPENPAY', 'MerchantId,PublicKey,PrivateKey', 'Pasarela de pagos respaldada por BBVA México con soporte para tarjetas y tiendas Paynet.', true),
     ('WHATSAPP', 'WhatsApp', 'WhatsApp Meta Cloud API', 'MESSAGING', 'WhatsAppSettings', 'MODULE_WHATSAPP', 'PhoneId,ApiToken', 'Envío y recepción de notificaciones a través de la API oficial de WhatsApp Cloud.', true),
-    ('TICKETMASTER', 'Ticketmaster', 'Ticketmaster Discovery API v2', 'EVENTS', 'TicketmasterSettings', 'MODULE_EVENTS', 'ApiKey,ApiBaseUrl', 'Descubrimiento y sincronización automatizada de eventos, recintos (venues) y destinos.', true)
+    ('TICKETMASTER', 'Ticketmaster', 'Ticketmaster Discovery API v2', 'EVENTS', 'TicketmasterSettings', 'MODULE_TICKETMASTER', 'ApiKey,ApiBaseUrl', 'Descubrimiento y sincronización automatizada de eventos, recintos (venues) y destinos.', true)
 ON CONFLICT ("Code") DO UPDATE SET
     "Name" = EXCLUDED."Name",
     "DisplayName" = EXCLUDED."DisplayName",
@@ -1074,19 +1074,24 @@ END $$;
 --     Solo una licencia puede estar activa (IsActive = true) a la vez.
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS "SystemLicenses" (
-    "Entry"       SERIAL PRIMARY KEY,
-    "Code"        VARCHAR(50) NOT NULL UNIQUE,
-    "ApiKey"      TEXT NOT NULL,
-    "ClientName"  VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Licensee',
-    "Issuer"      VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Authority',
-    "IssuedAt"    DATE,
-    "ExpiresAt"   DATE NOT NULL,
-    "Modules"     TEXT NOT NULL DEFAULT '[]',
-    "IsActive"    BOOLEAN NOT NULL DEFAULT true,
-    "CreatedBy" VARCHAR(50) NOT NULL DEFAULT 'system',
-    "CreateDate"  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "UpdateDate"  TIMESTAMP
+    "Entry"           SERIAL PRIMARY KEY,
+    "Code"            VARCHAR(50) NOT NULL UNIQUE,
+    "ApiKey"          TEXT NOT NULL,
+    "SubscriptionKey" TEXT,
+    "Revision"        INT NOT NULL DEFAULT 1,
+    "ClientName"      VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Licensee',
+    "Issuer"          VARCHAR(255) NOT NULL DEFAULT 'OmniLicense',
+    "IssuedAt"        DATE,
+    "ExpiresAt"       DATE NOT NULL,
+    "Modules"         TEXT NOT NULL DEFAULT '[]',
+    "IsActive"        BOOLEAN NOT NULL DEFAULT true,
+    "CreatedBy"       VARCHAR(50) NOT NULL DEFAULT 'system',
+    "CreateDate"      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "UpdateDate"      TIMESTAMP
 );
+
+ALTER TABLE "SystemLicenses" ADD COLUMN IF NOT EXISTS "SubscriptionKey" TEXT;
+ALTER TABLE "SystemLicenses" ADD COLUMN IF NOT EXISTS "Revision" INT NOT NULL DEFAULT 1;
 
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_SystemLicenses_Active"
     ON "SystemLicenses" ("IsActive") WHERE "IsActive" = true;

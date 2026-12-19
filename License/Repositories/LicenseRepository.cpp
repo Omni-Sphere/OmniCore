@@ -1,5 +1,6 @@
 #include "License/Repositories/LicenseRepository.hpp"
 #include <OmniData/Database.hpp>
+#include <OmniUtils/Base64.hpp>
 #include <iostream>
 #include <sstream>
 
@@ -18,10 +19,24 @@ namespace omnisphere::repositories
         lic.code       = row["Code"].GetOptional<std::string>().value_or("");
         lic.apiKey     = row["ApiKey"].GetOptional<std::string>().value_or("");
         lic.clientName = row["ClientName"].GetOptional<std::string>().value_or("");
-        lic.issuer     = row["Issuer"].GetOptional<std::string>().value_or("");
+        lic.issuer     = row["Issuer"].GetOptional<std::string>().value_or("OmniLicense");
         lic.issuedAt   = row["IssuedAt"].GetOptional<std::string>().value_or("");
         lic.expiresAt  = row["ExpiresAt"].GetOptional<std::string>().value_or("");
+        lic.revision   = row["Revision"].GetOptional<int>().value_or(1);
         lic.isActive   = row["IsActive"].GetOptional<bool>().value_or(false);
+
+        std::string encodedSubKey = row["SubscriptionKey"].GetOptional<std::string>().value_or("");
+        if (!encodedSubKey.empty())
+        {
+            try
+            {
+                lic.subscriptionKey = omnisphere::utils::Base64::Decode(encodedSubKey);
+            }
+            catch (...)
+            {
+                lic.subscriptionKey = encodedSubKey;
+            }
+        }
 
         // Parsear modules JSON "[\"MODULE_WHATSAPP\",\"MODULE_STRIPE\"]"
         std::string modulesJson = row["Modules"].GetOptional<std::string>().value_or("");
@@ -57,6 +72,9 @@ namespace omnisphere::repositories
             modulesJson += "]";
 
             std::string licenseCode = license.code.empty() ? "ACTIVE_LICENSE" : license.code;
+            std::string encodedSubKey = license.subscriptionKey.empty()
+                ? ""
+                : omnisphere::utils::Base64::Encode(license.subscriptionKey);
 
             // 1. Verificar si ya existe algún registro en la tabla
             std::string checkSql = "SELECT \"Entry\" FROM \"SystemLicenses\" ORDER BY \"Entry\" ASC";
@@ -65,12 +83,9 @@ namespace omnisphere::repositories
 
             if (!dt.IsEmpty())
             {
-                // Obtenemos el Entry del único registro a mantener
                 const auto& row = dt[0];
                 int targetEntry = row["Entry"].GetOptional<int>().value_or(1);
 
-                // Si por alguna razón histórica existía más de un registro, eliminamos los duplicados
-                // ANTES del UPDATE para evitar violaciones del índice único UQ_SystemLicenses_Active.
                 if (dt.RowsCount() > 1)
                 {
                     std::vector<omnisphere::types::SQLParam> delParams = {
@@ -79,11 +94,12 @@ namespace omnisphere::repositories
                     conn->RunPrepared("DELETE FROM \"SystemLicenses\" WHERE \"Entry\" != ?", delParams);
                 }
 
-                // Si ya existe la licencia: hacer UPDATE sobre el único registro existente
                 std::string updateSql =
                     "UPDATE \"SystemLicenses\" SET "
                     "\"Code\" = ?, "
                     "\"ApiKey\" = ?, "
+                    "\"SubscriptionKey\" = CASE WHEN ? != '' THEN ? ELSE \"SubscriptionKey\" END, "
+                    "\"Revision\" = ?, "
                     "\"ClientName\" = ?, "
                     "\"Issuer\" = ?, "
                     "\"IssuedAt\" = ?::date, "
@@ -96,6 +112,9 @@ namespace omnisphere::repositories
                 std::vector<omnisphere::types::SQLParam> updateParams = {
                     omnisphere::types::MakeSQLParam(licenseCode),
                     omnisphere::types::MakeSQLParam(license.apiKey),
+                    omnisphere::types::MakeSQLParam(encodedSubKey),
+                    omnisphere::types::MakeSQLParam(encodedSubKey),
+                    omnisphere::types::MakeSQLParam(license.revision),
                     omnisphere::types::MakeSQLParam(license.clientName),
                     omnisphere::types::MakeSQLParam(license.issuer),
                     omnisphere::types::MakeSQLParam(license.issuedAt),
@@ -108,15 +127,16 @@ namespace omnisphere::repositories
             }
             else
             {
-                // Primera vez que se registra una licencia (tabla vacía): INSERT del único registro
                 std::string insertSql =
                     "INSERT INTO \"SystemLicenses\" "
-                    "(\"Code\", \"ApiKey\", \"ClientName\", \"Issuer\", \"IssuedAt\", \"ExpiresAt\", \"Modules\", \"IsActive\", \"CreatedBy\", \"CreateDate\") "
-                    "VALUES (?, ?, ?, ?, ?::date, ?::date, ?, true, 1, NOW())";
+                    "(\"Code\", \"ApiKey\", \"SubscriptionKey\", \"Revision\", \"ClientName\", \"Issuer\", \"IssuedAt\", \"ExpiresAt\", \"Modules\", \"IsActive\", \"CreatedBy\", \"CreateDate\") "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?::date, ?::date, ?, true, 'system', NOW())";
 
                 std::vector<omnisphere::types::SQLParam> insertParams = {
                     omnisphere::types::MakeSQLParam(licenseCode),
                     omnisphere::types::MakeSQLParam(license.apiKey),
+                    omnisphere::types::MakeSQLParam(encodedSubKey),
+                    omnisphere::types::MakeSQLParam(license.revision),
                     omnisphere::types::MakeSQLParam(license.clientName),
                     omnisphere::types::MakeSQLParam(license.issuer),
                     omnisphere::types::MakeSQLParam(license.issuedAt),
@@ -144,7 +164,8 @@ namespace omnisphere::repositories
         {
             auto conn = m_dbPool->Acquire();
             std::string sql =
-                "SELECT \"Code\", \"ApiKey\", \"ClientName\", \"Issuer\", "
+                "SELECT \"Code\", \"ApiKey\", COALESCE(\"SubscriptionKey\", '') AS \"SubscriptionKey\", "
+                "COALESCE(\"Revision\", 1) AS \"Revision\", \"ClientName\", \"Issuer\", "
                 "TO_CHAR(\"IssuedAt\", 'YYYY-MM-DD') AS \"IssuedAt\", "
                 "TO_CHAR(\"ExpiresAt\", 'YYYY-MM-DD') AS \"ExpiresAt\", "
                 "\"Modules\", \"IsActive\" "
@@ -199,7 +220,8 @@ namespace omnisphere::repositories
         {
             auto conn = m_dbPool->Acquire();
             std::string sql =
-                "SELECT \"Code\", \"ApiKey\", \"ClientName\", \"Issuer\", "
+                "SELECT \"Code\", \"ApiKey\", COALESCE(\"SubscriptionKey\", '') AS \"SubscriptionKey\", "
+                "COALESCE(\"Revision\", 1) AS \"Revision\", \"ClientName\", \"Issuer\", "
                 "TO_CHAR(\"IssuedAt\", 'YYYY-MM-DD') AS \"IssuedAt\", "
                 "TO_CHAR(\"ExpiresAt\", 'YYYY-MM-DD') AS \"ExpiresAt\", "
                 "\"Modules\", \"IsActive\" "

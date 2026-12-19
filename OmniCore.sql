@@ -1006,18 +1006,20 @@ END $$;
 --     Solo una licencia puede estar activa (IsActive = true) a la vez.
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS "SystemLicenses" (
-    "Entry"       SERIAL PRIMARY KEY,
-    "Code"        VARCHAR(50) NOT NULL UNIQUE,
-    "ApiKey"      TEXT NOT NULL,
-    "ClientName"  VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Licensee',
-    "Issuer"      VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Authority',
-    "IssuedAt"    DATE,
-    "ExpiresAt"   DATE NOT NULL,
-    "Modules"     TEXT NOT NULL DEFAULT '[]',
-    "IsActive"    BOOLEAN NOT NULL DEFAULT true,
-    "CreatedBy" VARCHAR(50) NOT NULL DEFAULT 'system',
-    "CreateDate"  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "UpdateDate"  TIMESTAMP
+    "Entry"           SERIAL PRIMARY KEY,
+    "Code"            VARCHAR(50) NOT NULL UNIQUE,
+    "ApiKey"          TEXT NOT NULL,
+    "SubscriptionKey" TEXT,
+    "Revision"        INT NOT NULL DEFAULT 1,
+    "ClientName"      VARCHAR(255) NOT NULL DEFAULT 'OmniSphere Licensee',
+    "Issuer"          VARCHAR(255) NOT NULL DEFAULT 'OmniLicense',
+    "IssuedAt"        DATE,
+    "ExpiresAt"       DATE NOT NULL,
+    "Modules"         TEXT NOT NULL DEFAULT '[]',
+    "IsActive"        BOOLEAN NOT NULL DEFAULT true,
+    "CreatedBy"       VARCHAR(50) NOT NULL DEFAULT 'system',
+    "CreateDate"      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "UpdateDate"      TIMESTAMP
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "UQ_SystemLicenses_Active"

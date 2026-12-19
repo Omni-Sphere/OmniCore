@@ -91,6 +91,7 @@ add_library(OmniCore SHARED
     SystemConfig/SystemConfig.cpp
     SystemConfig/Repositories/SystemConfig.cpp
     License/Services/LicenseService.cpp
+    License/Services/LicenseSyncDaemon.cpp
     License/Repositories/LicenseRepository.cpp
     Integration/IntegrationService.cpp
     Integration/Repositories/TicketmasterRepository.cpp

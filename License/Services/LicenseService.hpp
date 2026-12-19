@@ -8,24 +8,25 @@
 #include <shared_mutex>
 #include "License/Models/SystemLicense.hpp"
 #include "License/Models/LicenseModules.hpp"
+#include "License/Models/LicenseAuthorityKey.hpp"
 #include "License/Repositories/LicenseRepository.hpp"
 #include <OmniData/DatabasePool.hpp>
 
 // =============================================================================
 // LicenseService.hpp
-// Motor de licenciamiento OmniSphere.
+// Motor de licenciamiento agnóstico OmniLicense (Firma Asimétrica Ed25519).
 //
-// Formato de API Key:
-//   OMNI-<Base64URL(payload_json)>.<Base64URL(HMAC-SHA256(payload, secret))>
+// Formato de Token Firmado:
+//   OMNI-<Base64URL(payload_json)>.<Base64URL(Ed25519_sig_64bytes)>
 //
 // Payload JSON:
-//   {"client":"Acme","issuer":"OmniSphere Authority","iat":"2026-09-15",
-//    "exp":"2027-12-31","modules":["MODULE_WHATSAPP","MODULE_STRIPE"]}
+//   {"sub":"CLI1","client":"Acme","issuer":"OmniLicense","iat":"2026-12-18",
+//    "exp":"2099-12-31","rev":1,"modules":["MODULE_WHATSAPP","MODULE_STRIPE"]}
 //
-// La validación es 100% en memoria RAM (OpenSSL HMAC).
-// La BD solo se usa para persistencia entre reinicios y auditoría.
-//
-// Variable de entorno requerida: OMNI_LICENSE_SECRET
+// Seguridad:
+//   - Las plataformas cliente SOLO poseen la llave pública Ed25519 (verificación).
+//   - Solo OmniLicenseAPI posee la llave privada Ed25519 (firma).
+//   - Validación O(1) en memoria RAM; persistencia en "SystemLicenses".
 // =============================================================================
 
 namespace omnisphere::services
@@ -38,13 +39,15 @@ namespace omnisphere::services
             : std::runtime_error(message) {}
     };
 
-    /// Parámetros para generar una nueva API Key
+    /// Parámetros para generar una nueva licencia firmada con Ed25519
     struct LicenseParams
     {
+        std::string subjectCode;
         std::string clientName;
-        std::string issuer = "OmniSphere Authority";
+        std::string issuer = omnisphere::license::OMNILICENSE_ISSUER;
         std::string issuedAt;           // "YYYY-MM-DD" — vacío = hoy
-        std::string expiresAt;          // "YYYY-MM-DD" requerido
+        std::string expiresAt;          // "YYYY-MM-DD" ("2099-12-31" = Permanente)
+        int revision = 1;
         std::vector<std::string> modules;
     };
 
@@ -62,29 +65,33 @@ namespace omnisphere::services
         static void SetSharedInstance(std::shared_ptr<LicenseService> instance);
 
         // -----------------------------------------------------------------------
-        // Generación (uso interno del sistema OmniSphere)
+        // Generación (solo disponible cuando se provee la llave privada Ed25519)
         // -----------------------------------------------------------------------
 
-        /// Genera una nueva OmniLicense API Key firmada con HMAC-SHA256 usando la clave de BD.
-        /// @return La API Key completa: "OMNI-<payload>.<signature>"
-        std::string GenerateKey(const LicenseParams& params) const;
+        /// Genera una nueva licencia firmada con Ed25519 usando una llave privada Base64 (64 bytes).
+        static std::string GenerateKey(const LicenseParams& params, const std::string& ed25519PrivateKeyB64);
 
-        /// Genera una nueva OmniLicense API Key firmada con un secreto explícito.
-        static std::string GenerateKey(const LicenseParams& params, const std::string& masterSecret);
+        /// Genera un nuevo par de llaves Ed25519 {publicKeyB64, privateKeyB64}.
+        static std::pair<std::string, std::string> GenerateEd25519Keypair();
+
+        /// Genera una SubscriptionKey aleatoria para un cliente (OLIC-XXXX-XXXX-XXXX-XXXX).
+        static std::string GenerateSubscriptionKey();
+
+        /// Verifica una firma Ed25519 de un token OMNI-... contra la llave pública compilada.
+        static bool VerifyEd25519Signature(const std::string& encodedPayload, const std::string& providedSigB64Url);
 
         // -----------------------------------------------------------------------
-        // Activación y validación
+        // Activación y validación (Online y Offline)
         // -----------------------------------------------------------------------
 
-        /// Valida la firma y expiración de la API Key, carga módulos en RAM y
-        /// persiste la key en BD. Si la key es inválida lanza LicenseException.
-        /// Debe llamarse desde el resolver GraphQL "applyActivateLicense".
-        /// @return La licencia decodificada y activa
-        omnisphere::models::SystemLicense ActivateKey(const std::string& apiKey);
+        /// Valida firma Ed25519 y expiración de un token OMNI-..., carga módulos en RAM y persiste en BD.
+        /// Funciona 100% offline. Opcionalmente guarda también la SubscriptionKey para futuras sincronizaciones.
+        omnisphere::models::SystemLicense ActivateKey(
+            const std::string& apiKey,
+            const std::string& subscriptionKey = "");
 
         /// Carga la licencia activa desde la BD al arrancar el servidor.
         /// Si la key guardada ya expiró, la desactiva automáticamente.
-        /// Se llama desde ServiceInjector al inicializar.
         bool LoadFromDatabase();
 
         /// Revoca la licencia activa — todos los módulos quedan bloqueados.
@@ -95,11 +102,9 @@ namespace omnisphere::services
         // -----------------------------------------------------------------------
 
         /// true si el módulo está incluido en la licencia activa y vigente.
-        /// Lanza LicenseException si se llama como RequireModule() en servicios.
         bool IsModuleLicensed(const std::string& moduleCode) const;
 
         /// Igual que IsModuleLicensed pero lanza LicenseException automáticamente.
-        /// Úsalo al inicio de cada operación protegida en los servicios C++.
         void RequireModule(const std::string& moduleCode) const;
 
         /// Devuelve la licencia activa en memoria (copia thread-safe).
@@ -108,18 +113,20 @@ namespace omnisphere::services
         /// true si hay alguna licencia activa y no expirada cargada en RAM.
         bool IsLicenseActive() const;
 
+        /// true si la licencia activa es permanente (expiresAt == "2099-12-31").
+        bool IsPermanent() const;
+
+        /// Devuelve la SubscriptionKey guardada (si existe) para sincronización online.
+        std::string GetSubscriptionKey() const;
+
+        /// Devuelve la URL efectiva de OmniLicenseAPI (OMNI_LICENSE_SERVER_URL o default DNS).
+        static std::string GetLicenseServerUrl();
+
     private:
         std::shared_ptr<omnisphere::repositories::LicenseRepository> m_repository;
         mutable std::shared_mutex m_mutex;
         omnisphere::models::SystemLicense m_license;
         bool m_loaded = false;
-
-        // -----------------------------------------------------------------------
-        // Helpers criptográficos internos
-        // -----------------------------------------------------------------------
-
-        /// Calcula HMAC-SHA256 con OpenSSL y retorna el resultado en Base64URL
-        static std::string ComputeHmac(const std::string& data, const std::string& secret);
 
         /// Parsea el payload JSON y rellena un SystemLicense (sin validar firma)
         static omnisphere::models::SystemLicense ParsePayload(const std::string& payloadJson);
@@ -129,9 +136,6 @@ namespace omnisphere::services
 
         /// Calcula días restantes desde hoy hasta expiresAt
         static int DaysRemaining(const std::string& expiresAt);
-
-        /// Lee la clave maestra HMAC-SHA256 desde GlobalConfiguration (BD) o fallback.
-        std::string GetMasterSecret() const;
     };
 
 } // namespace omnisphere::services

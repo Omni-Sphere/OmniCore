@@ -29,6 +29,7 @@ namespace omnisphere::services
             if (code == "MERCADOPAGO") return omnisphere::license::MODULE_MERCADOPAGO;
             if (code == "OPENPAY") return omnisphere::license::MODULE_OPENPAY;
             if (code == "WHATSAPP") return omnisphere::license::MODULE_WHATSAPP;
+            if (code == "TICKETMASTER") return omnisphere::license::MODULE_TICKETMASTER;
             return "";
         };
 

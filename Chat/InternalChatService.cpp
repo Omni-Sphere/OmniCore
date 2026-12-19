@@ -1,4 +1,6 @@
 #include "Chat/InternalChatService.hpp"
+#include "License/Services/LicenseService.hpp"
+#include "License/Models/LicenseModules.hpp"
 #include <OmniCore/Authorization/AuthGuard.hpp>
 #include <OmniUtils/Http/SubscriptionBroker.hpp>
 #include <boost/json.hpp>
@@ -9,6 +11,16 @@ namespace omnisphere::services
 {
     namespace
     {
+        void RequireInternalChatLicense()
+        {
+            auto lic = omnisphere::services::LicenseService::GetSharedInstance();
+            if (!lic || !lic->IsModuleLicensed(omnisphere::license::MODULE_INTERNAL_CHAT))
+            {
+                throw omnisphere::services::LicenseException(
+                    "Acceso denegado: El módulo 'MODULE_INTERNAL_CHAT' no está incluido en la licencia activa.");
+            }
+        }
+
         void EnrichConversationPresence(omnisphere::models::InternalConversation& conv)
         {
             auto& broker = omnisphere::net::SubscriptionBroker::Instance();
@@ -56,6 +68,7 @@ namespace omnisphere::services
     std::vector<omnisphere::models::InternalChatDirectoryUser> InternalChatService::GetDirectoryUsers(
         const omnisphere::models::SecurityContext& ctx) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_VIEW");
         if (!m_repo || ctx.userCode.empty()) return {};
 
@@ -71,6 +84,7 @@ namespace omnisphere::services
     std::vector<omnisphere::models::InternalConversation> InternalChatService::GetMyConversations(
         const omnisphere::models::SecurityContext& ctx) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_VIEW");
         if (!m_repo || ctx.userCode.empty()) return {};
 
@@ -86,6 +100,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const std::string& targetUserCode) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_SEND");
         if (!m_repo || ctx.userCode.empty() || targetUserCode.empty()) return std::nullopt;
 
@@ -101,6 +116,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const omnisphere::dtos::CreateInternalGroupInput& input) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_GROUP_MANAGE");
         if (!m_repo || ctx.userCode.empty() || input.name.empty()) return std::nullopt;
 
@@ -131,6 +147,7 @@ namespace omnisphere::services
         int limit,
         std::optional<int> beforeEntry) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_VIEW");
         if (!m_repo || ctx.userCode.empty() || conversationEntry <= 0) return {};
 
@@ -146,6 +163,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         const omnisphere::dtos::SendInternalMessageInput& input) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_SEND");
         if (!m_repo || ctx.userCode.empty() || input.conversationEntry <= 0) return std::nullopt;
         if (input.content.empty() && (!input.mediaUrl.has_value() || input.mediaUrl->empty()))
@@ -217,6 +235,7 @@ namespace omnisphere::services
         const omnisphere::models::SecurityContext& ctx,
         int conversationEntry) const
     {
+        RequireInternalChatLicense();
         AUTHORIZE(ctx, "MOD_INTERNAL_CHAT", "CORE_CHAT_VIEW");
         if (!m_repo || ctx.userCode.empty() || conversationEntry <= 0) return false;
 
